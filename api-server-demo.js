@@ -1,0 +1,318 @@
+const express = require('express');
+const cors = require('cors');
+
+const app = express();
+const port = process.env.PORT || 3000;
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// Mock database data
+const mockUsers = {
+  'test-user-1': {
+    id: 'test-user-1',
+    name: 'John Doe',
+    age: 28,
+    fitness_goal: 'muscle_gain'
+  },
+  'test-user-2': {
+    id: 'test-user-2',
+    name: 'Jane Smith',
+    age: 25,
+    fitness_goal: 'fat_loss'
+  }
+};
+
+const mockWorkoutLogs = {
+  'test-user-1': [
+    {
+      exercise_name: 'Bench Press',
+      sets: 3,
+      reps: 10,
+      weight: 135,
+      workout_date: '2024-10-20'
+    },
+    {
+      exercise_name: 'Squats',
+      sets: 4,
+      reps: 12,
+      weight: 185,
+      workout_date: '2024-10-20'
+    },
+    {
+      exercise_name: 'Deadlifts',
+      sets: 3,
+      reps: 8,
+      weight: 225,
+      workout_date: '2024-10-22'
+    },
+    {
+      exercise_name: 'Bench Press',
+      sets: 3,
+      reps: 12,
+      weight: 140,
+      workout_date: '2024-10-22'
+    },
+    {
+      exercise_name: 'Pull-ups',
+      sets: 3,
+      reps: 8,
+      weight: 0,
+      workout_date: '2024-10-24'
+    }
+  ],
+  'test-user-2': [
+    {
+      exercise_name: 'Running',
+      sets: 1,
+      reps: 30,
+      weight: 0,
+      workout_date: '2024-10-21'
+    },
+    {
+      exercise_name: 'Burpees',
+      sets: 3,
+      reps: 15,
+      weight: 0,
+      workout_date: '2024-10-21'
+    },
+    {
+      exercise_name: 'Plank',
+      sets: 3,
+      reps: 60,
+      weight: 0,
+      workout_date: '2024-10-23'
+    }
+  ]
+};
+
+const mockDietLogs = {
+  'test-user-1': [
+    {
+      date: '2024-10-20',
+      calories: 2500,
+      protein: 180,
+      carbs: 200,
+      fats: 90,
+      summary: 'High protein, moderate carbs for muscle building'
+    },
+    {
+      date: '2024-10-21',
+      calories: 2400,
+      protein: 175,
+      carbs: 180,
+      fats: 85,
+      summary: 'High protein, moderate carbs'
+    },
+    {
+      date: '2024-10-22',
+      calories: 2600,
+      protein: 190,
+      carbs: 220,
+      fats: 95,
+      summary: 'High protein, higher carbs on workout day'
+    }
+  ],
+  'test-user-2': [
+    {
+      date: '2024-10-21',
+      calories: 1800,
+      protein: 120,
+      carbs: 150,
+      fats: 60,
+      summary: 'Low calorie, high protein for fat loss'
+    },
+    {
+      date: '2024-10-22',
+      calories: 1750,
+      protein: 115,
+      carbs: 140,
+      fats: 55,
+      summary: 'Calorie deficit for weight loss'
+    }
+  ]
+};
+
+const mockSleepLogs = {
+  'test-user-1': [
+    {
+      date: '2024-10-20',
+      hours: 7.5,
+      quality: 'good'
+    },
+    {
+      date: '2024-10-21',
+      hours: 8.0,
+      quality: 'excellent'
+    },
+    {
+      date: '2024-10-22',
+      hours: 6.5,
+      quality: 'fair'
+    },
+    {
+      date: '2024-10-23',
+      hours: 7.0,
+      quality: 'good'
+    }
+  ],
+  'test-user-2': [
+    {
+      date: '2024-10-21',
+      hours: 8.5,
+      quality: 'excellent'
+    },
+    {
+      date: '2024-10-22',
+      hours: 7.0,
+      quality: 'good'
+    },
+    {
+      date: '2024-10-23',
+      hours: 8.0,
+      quality: 'excellent'
+    }
+  ]
+};
+
+// Health check endpoint
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: 'Fitness AI API Server (Demo Mode) is running!',
+    timestamp: new Date().toISOString(),
+    available_test_users: Object.keys(mockUsers),
+    note: 'This is a demo version with mock AI responses'
+  });
+});
+
+// Get AI suggestions endpoint
+app.post('/api/get-ai-suggestions', async (req, res) => {
+  try {
+    const { user_id, period_days = 7 } = req.body;
+
+    // Validate input
+    if (!user_id) {
+      return res.status(400).json({ error: 'user_id is required' });
+    }
+
+    if (period_days < 1 || period_days > 90) {
+      return res.status(400).json({ error: 'period_days must be between 1 and 90' });
+    }
+
+    // Check if user exists in mock data
+    if (!mockUsers[user_id]) {
+      return res.status(404).json({ 
+        error: 'User not found',
+        available_test_users: Object.keys(mockUsers)
+      });
+    }
+
+    // Get user's fitness data from mock database
+    const user = mockUsers[user_id];
+    const workoutLogs = mockWorkoutLogs[user_id] || [];
+    const dietLogs = mockDietLogs[user_id] || [];
+    const sleepLogs = mockSleepLogs[user_id] || [];
+
+    // Generate mock AI suggestions based on user data
+    const suggestions = generateMockSuggestions(user, workoutLogs, dietLogs, sleepLogs);
+
+    // Return the AI suggestions
+    res.json({
+      success: true,
+      data: {
+        ...suggestions,
+        created_at: new Date().toISOString(),
+        user_info: user,
+        data_summary: {
+          workout_entries: workoutLogs.length,
+          diet_entries: dietLogs.length,
+          sleep_entries: sleepLogs.length
+        },
+        note: 'This is a demo response. In production, this would be generated by Gemini AI.'
+      }
+    });
+
+  } catch (error) {
+    console.error('Error in get-ai-suggestions:', error);
+    res.status(500).json({
+      error: 'Internal server error',
+      details: error.message
+    });
+  }
+});
+
+// Helper function to generate mock AI suggestions
+function generateMockSuggestions(user, workoutLogs, dietLogs, sleepLogs) {
+  const isMuscleGain = user.fitness_goal === 'muscle_gain';
+  const isFatLoss = user.fitness_goal === 'fat_loss';
+  
+  // Analyze workout patterns
+  const exerciseCounts = {};
+  workoutLogs.forEach(log => {
+    exerciseCounts[log.exercise_name] = (exerciseCounts[log.exercise_name] || 0) + 1;
+  });
+  
+  const mostFrequentExercise = Object.keys(exerciseCounts).reduce((a, b) => 
+    exerciseCounts[a] > exerciseCounts[b] ? a : b, '');
+  
+  // Analyze sleep patterns
+  const avgSleepHours = sleepLogs.length > 0 ? 
+    sleepLogs.reduce((sum, log) => sum + log.hours, 0) / sleepLogs.length : 0;
+  
+  // Analyze diet patterns
+  const avgCalories = dietLogs.length > 0 ? 
+    dietLogs.reduce((sum, log) => sum + log.calories, 0) / dietLogs.length : 0;
+
+  let workoutTips, dietSuggestions, restRecoveryAdvice, injuryPrevention, motivation;
+
+  if (isMuscleGain) {
+    workoutTips = `Great progress on your strength training! I notice you're focusing on compound movements like ${mostFrequentExercise}. To maximize muscle growth, consider increasing your training volume gradually. Add 1-2 more sets to your main lifts and ensure you're training each muscle group 2-3 times per week. Your current progression looks solid - keep pushing those weights!`;
+    
+    dietSuggestions = `Your current calorie intake of ${Math.round(avgCalories)} calories looks good for muscle building. Make sure you're getting at least 1g of protein per pound of body weight. Consider adding a post-workout protein shake and ensure you're eating within 2 hours after training for optimal recovery.`;
+    
+    restRecoveryAdvice = `Your sleep average of ${avgSleepHours.toFixed(1)} hours is ${avgSleepHours >= 7 ? 'excellent' : 'could be improved'}. Aim for 7-9 hours of quality sleep for optimal muscle recovery. Consider adding 1-2 rest days between intense training sessions.`;
+    
+    injuryPrevention = `Focus on proper form, especially with your heavy compound lifts. Warm up with lighter weights before your main sets. Consider adding mobility work and stretching to prevent muscle imbalances.`;
+    
+    motivation = `You're building serious strength! Keep pushing those limits and remember - every rep counts towards your muscle-building goals. Consistency is your superpower!`;
+  } else if (isFatLoss) {
+    workoutTips = `Your cardio and bodyweight exercises are great for fat loss! I see you're doing ${mostFrequentExercise} regularly. To maximize fat burning, consider adding high-intensity interval training (HIIT) 2-3 times per week. Mix in some strength training to preserve muscle mass while losing fat.`;
+    
+    dietSuggestions = `Your calorie intake of ${Math.round(avgCalories)} calories is good for fat loss. Focus on whole foods, lean proteins, and plenty of vegetables. Consider intermittent fasting or smaller, more frequent meals to help control hunger.`;
+    
+    restRecoveryAdvice = `Your sleep quality looks good! Adequate rest is crucial for fat loss as it helps regulate hormones. Keep up the ${avgSleepHours.toFixed(1)} hours of sleep and consider adding some light stretching or yoga on rest days.`;
+    
+    injuryPrevention = `With your active routine, make sure to warm up properly before high-intensity exercises. Listen to your body and take rest days when needed. Proper form is key to preventing injuries during cardio workouts.`;
+    
+    motivation = `You're on an amazing fat loss journey! Every workout and healthy meal choice is bringing you closer to your goals. Stay consistent and trust the process!`;
+  } else {
+    workoutTips = `You have a well-rounded fitness routine! I notice you're doing ${mostFrequentExercise} regularly. To continue improving, consider adding variety to your workouts and gradually increasing intensity or duration.`;
+    
+    dietSuggestions = `Your nutrition looks balanced. Focus on whole foods and ensure you're getting adequate protein for recovery. Consider tracking your macronutrients to optimize your performance.`;
+    
+    restRecoveryAdvice = `Your sleep patterns look good with ${avgSleepHours.toFixed(1)} hours average. Make sure you're getting adequate rest between workouts for optimal recovery and performance.`;
+    
+    injuryPrevention = `Keep focusing on proper form and gradually progress your exercises. Warm up before workouts and cool down afterward. Listen to your body and take rest when needed.`;
+    
+    motivation = `You're doing great with your fitness routine! Keep up the consistent effort and remember that every workout is an investment in your health and well-being!`;
+  }
+
+  return {
+    workout_tips: workoutTips,
+    diet_suggestions: dietSuggestions,
+    rest_recovery_advice: restRecoveryAdvice,
+    injury_prevention: injuryPrevention,
+    motivation: motivation
+  };
+}
+
+// Start server
+app.listen(port, () => {
+  console.log(`Fitness AI API Server (Demo Mode) running on port ${port}`);
+  console.log(`Health check: http://localhost:${port}`);
+  console.log(`AI Suggestions: http://localhost:${port}/api/get-ai-suggestions`);
+  console.log(`Available test users: ${Object.keys(mockUsers).join(', ')}`);
+  console.log(`Note: This is a demo version with mock AI responses`);
+});

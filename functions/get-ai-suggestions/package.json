@@ -1,0 +1,10 @@
+{
+  "name": "get-ai-suggestions",
+  "version": "1.0.0",
+  "description": "Supabase Edge Function for AI fitness suggestions using Gemini",
+  "main": "index.js",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.38.0",
+    "@google/generative-ai": "^0.2.1"
+  }
+}
